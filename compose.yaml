@@ -1,0 +1,29 @@
+services:
+  ollama:
+    image: ollama/ollama:latest
+    volumes:
+      - models:/root/.ollama
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_PASSWORD: localvault
+      POSTGRES_DB: vault
+    volumes:
+      - papers:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d vault"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  app:
+    build: .
+    ports:
+      - "127.0.0.1:8501:8501"
+    environment:
+      DATABASE_URL: postgresql://postgres:localvault@db/vault
+    depends_on:
+      db:
+        condition: service_healthy
+volumes:
+  models:
+  papers:
