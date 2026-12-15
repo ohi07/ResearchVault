@@ -5,7 +5,7 @@ FROM python:3.12-slim
 WORKDIR /vault
 COPY requirements-api.txt .
 RUN pip install --no-cache-dir -r requirements-api.txt
-COPY api.py core.py database.py ./
+COPY api.py core.py database.py review.py workspace.py ./
 COPY web ./web
 COPY --from=ui /ui/node_modules/react/umd/react.production.min.js web/react.js
 COPY --from=ui /ui/node_modules/react-dom/umd/react-dom.production.min.js web/dom.js

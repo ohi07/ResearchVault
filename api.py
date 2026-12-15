@@ -14,6 +14,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from core import answer, retrieve, semantic
 from database import connect, initialize
+from workspace import chat, fuse, router
 
 
 @asynccontextmanager
@@ -35,14 +36,6 @@ async def local_only(request: Request, call_next):
     if request.method == "POST" and request.headers.get("x-vault") != "local":
         return JSONResponse({"detail": "Missing local header"}, status_code=403)
     return await call_next(request)
-
-
-def fuse(*lists):
-    scores = {}
-    for rows in lists:
-        for rank, row in enumerate(dict.fromkeys(rows), 1):
-            scores[row] = scores.get(row, 0) + 1 / (60 + rank)
-    return sorted(scores, key=scores.get, reverse=True)[:7]
 
 
 class Query(BaseModel):
@@ -130,10 +123,11 @@ def lookup(key: str, body: Lookup):
 
 def library(rows):
     papers = []
-    for key, name, info, front in rows:
+    for key, name, info, front, *extra in rows:
         match = re.search(DOI, front or "")
         guess = match.group().rstrip(".,;") if match else ""
-        papers.append(dict(id=key, name=name, guess=guess, info=info or {}))
+        papers.append(dict(id=key, name=name, guess=guess, info=dict(info or {}),
+                           collection=extra[0] if extra else "", tags=extra[1] if extra else []))
     for p in papers:
         refs = set(p["info"].pop("refs", []))
         p["links"] = [t["id"] for t in papers if t != p and t["info"].get("doi") in refs]
@@ -144,7 +138,7 @@ def library(rows):
 def papers():
     with connect() as db:
         return library(db.execute("""SELECT id,title,info,
-            (SELECT body FROM passages WHERE paper=p.id AND page=1 ORDER BY id LIMIT 1)
+            (SELECT body FROM passages WHERE paper=p.id AND page=1 ORDER BY id LIMIT 1), collection, tags
             FROM papers p ORDER BY added DESC""").fetchall())
 
 
@@ -153,6 +147,15 @@ def health():
     with connect() as db:
         db.execute("SELECT 1")
     return {"ready": True}
+
+
+app.include_router(router)
+
+
+@app.post("/api/chat")
+def converse(query: Query):
+    query.questions = False
+    return chat(query, search)
 
 
 app.mount("/", StaticFiles(directory="web", html=True))

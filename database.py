@@ -21,3 +21,7 @@ def initialize(db):
     db.execute("ALTER TABLE papers ADD COLUMN IF NOT EXISTS collection text NOT NULL DEFAULT ''")
     db.execute("ALTER TABLE papers ADD COLUMN IF NOT EXISTS tags text[] NOT NULL DEFAULT '{}'")
     db.execute("ALTER TABLE papers ADD COLUMN IF NOT EXISTS info jsonb")
+    db.execute("""CREATE TABLE IF NOT EXISTS chat_turns(
+        id bigserial PRIMARY KEY, scope text NOT NULL, question text NOT NULL,
+        response text NOT NULL, evidence jsonb NOT NULL, created timestamptz DEFAULT now())""")
+    db.execute("CREATE INDEX IF NOT EXISTS chat_scope ON chat_turns(scope,id)")

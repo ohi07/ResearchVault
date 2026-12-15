@@ -1,12 +1,32 @@
-# ResearchVault v0.4
+# ResearchVault v0.5
 
 A local, single-user PDF collection with page-level evidence for literature reviews.
 
-**Discover** at http://127.0.0.1:8000 adds a React and FastAPI workspace alongside the existing **Library** at http://127.0.0.1:8501. Both use the same PostgreSQL database. React is bundled during the Docker build. No frontend CDN is needed at runtime.
+The React workspace at http://127.0.0.1:8000 and classic Streamlit library at http://127.0.0.1:8501 use the same local PostgreSQL database.
+
+### Upgrade from v0.4
+
+In the existing project directory with the v0.4 database running, use PowerShell 7 and choose an unused backup filename.
+
+    git pull --ff-only
+    ./VaultData.ps1 backup ../before-v05.dump
+    docker compose up -d --build --wait
+
+For NVIDIA acceleration replace the last command with `docker compose -f compose.yaml -f compose.gpu.yaml up -d --build --wait`. Keep the existing project directory, database selection and volumes. The upgrade creates chat_turns and an index. Existing PDFs, notes, metadata and embeddings remain in place.
+
+### One workspace, five tabs
+
+- **Library** — Drop text PDFs or browse for files. Select a paper to read, save notes, edit tags and collection, fetch DOI metadata, download a BibTeX draft or summarize up to seven sampled passages. Sidebar filtering narrows the visible list. Select one paper or All papers to set search and chat scope.
+- **Search** — Start with keywords. Use Index missing passages after pulling nomic-embed-text for hybrid retrieval. Expand sources to highlight matched passages or inspect the original page. The browser PDF viewer may download the file depending on your settings.
+- **Chat** — Pull llama3.2:3b first. Each paper has one continuing thread, with a separate thread for All papers. The model receives up to three prior turns with truncated answers. Short follow-ups can reuse previous evidence. Messages and source snapshots persist in PostgreSQL and backups. History loads 20 turns at a time. There is no automatic expiry or in-app deletion. Verify claims against the source.
+- **Compare** — Select two to four papers independently of sidebar scope. Generate a keyword matrix, investigate possible gaps with Ollama and export CSV or a LaTeXuno project.
+- **Citations** — Verify each paper's DOI and fetch metadata in Library. Follow incoming and outgoing links by selecting nodes. The graph only shows matches inside your library using available Crossref references.
+
+Only use trusted PDFs. This is a single-user desktop deployment. Keep both ports local. Chat and indexing run locally. Metadata lookup contacts external providers when requested.
 
 ### Windows quick start and upgrade
 
-Install Docker Desktop with Linux containers. From a fresh checkout, double-click **Start-ResearchVault.cmd** to build and open Discover. Model downloads are optional. The launcher uses the CPU configuration by default. For GPU startup use the Compose override below.
+Install Docker Desktop with Linux containers. From a fresh checkout, double-click **Start-ResearchVault.cmd** to build and open the workspace. Model downloads are optional. The launcher uses the CPU configuration by default. For GPU startup use the Compose override below.
 
 From v0.3 keep the same directory and volumes. Pull the code, back up the running database before rebuilding, then launch. In PowerShell 7 run
 
@@ -16,18 +36,18 @@ From v0.3 keep the same directory and volumes. Pull the code, back up the runnin
 
 Startup adds a nullable metadata column. Neither model needs to be downloaded again if you retained its volume.
 
-### Try Discover
+### Search and metadata
 
-1. Import text PDFs in Library. Click **Index missing passages** for semantic search. Return to Discover and refresh the library.
+1. Import text PDFs in Library. Click **Index missing passages** for semantic search.
 2. Search all papers or select one. Hybrid retrieval combines top-five BM25 and cosine lists using reciprocal rank fusion with k=60, returning up to seven passages. Unindexed passages compete by keyword only. Turn hybrid off to use only BM25.
 3. **Generate questions** uses the local chat model to propose questions with source numbers. Check metrics, citations and novelty yourself.
 4. Select a paper, verify or enter its bare DOI, then choose **Fetch metadata**. Repeat for related papers. Click neighbors to move through the citation graph. Edges require Crossref reference DOIs and matching records in your library. Missing data can hide connections.
 
-**Privacy** — Fetch metadata sends the selected DOI to Crossref and OpenAlex. The early text match can be wrong. PDFs and notes stay local. Set OPENALEX_API_KEY in your untracked .env if needed, then recreate discovery. Results are cached for Discover only. Check which providers responded before relying on the data. Refresh replaces cached fields, including on partial provider success.
+**Privacy** — Fetch metadata sends the selected DOI to Crossref and OpenAlex. The early text match can be wrong. PDFs and notes stay local. Set OPENALEX_API_KEY in your untracked .env if needed, then recreate discovery. Results are cached for the React workspace. Check which providers responded before relying on the data. Refresh replaces cached fields, including on partial provider success.
 
 ### Backups and recovery
 
-Run VaultData.ps1 with PowerShell 7 from the repository root with the database running. Backups include PDFs, notes, embeddings and metadata. They are unencrypted. Use a new path outside the checkout and keep it private. Only restore trusted dumps.
+Run VaultData.ps1 with PowerShell 7 from the repository root with the database running. Backups include PDFs, notes, chat history, embeddings and metadata. They are unencrypted. Use a new path outside the checkout and keep it private. Only restore trusted dumps.
 
     ./VaultData.ps1 backup ../my-library.dump
     ./VaultData.ps1 restore ../my-library.dump
@@ -42,11 +62,11 @@ Start Docker Desktop in Linux container mode. In PowerShell, open the folder con
     docker compose exec ollama ollama pull llama3.2:3b
     docker compose exec ollama ollama pull nomic-embed-text
 
-Open http://localhost:8501. Both model downloads are optional. CPU inference is the default. With an RTX 4090 and GPU-enabled Docker, use the following startup command in place of the first command.
+Open http://localhost:8000. Both model downloads are optional. CPU inference is the default. With an RTX 4090 and GPU-enabled Docker, use the following startup command in place of the first command.
 
     docker compose -f compose.yaml -f compose.gpu.yaml up -d --build
 
-## Try it
+## Try the classic interface on port 8501
 
 Import two text PDFs under 40 MB each. Import one again to check duplicate detection. Search for an exact dataset name across both papers. Select one paper, save a note and reload to check persistence. Ask “What metric was reported for HyperKvasir?” using a dataset name present in your paper. Compare the numbered excerpts against the downloaded PDF. Page numbers count from the first PDF page.
 
