@@ -60,3 +60,59 @@ def answer(question, hits):
     if not refs or any(ref not in sources for ref in refs):
         return "No reliable citation numbers returned. Review the excerpts below."
     return result
+
+
+def embed(texts):
+    data = json.dumps({"model": "nomic-embed-text", "input": texts}).encode()
+    req = urllib.request.Request("http://ollama:11434/api/embed", data,
+                                 {"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=180) as response:
+        vectors = json.load(response)["embeddings"]
+    if len(vectors) != len(texts) or any(
+            len(v) != 768 or not all(map(math.isfinite, v)) for v in vectors):
+        raise ValueError("Invalid embedding response")
+    return [json.dumps(v) for v in vectors]
+
+
+def index_missing(connect):
+    while True:
+        with connect() as db:
+            batch = db.execute("SELECT id,body FROM passages WHERE embedding IS NULL "
+                               "ORDER BY id LIMIT 12").fetchall()
+        if not batch:
+            return
+        vectors = embed(["search_document: " + body for _, body in batch])
+        with connect() as db:
+            db.cursor().executemany("UPDATE passages SET embedding=%s::vector WHERE id=%s",
+                                    [(v, row[0]) for v, row in zip(vectors, batch)])
+
+
+def semantic(connect, question, scope):
+    vector = embed(["search_query: " + question])[0]
+    with connect() as db:
+        return db.execute("""SELECT title,page,body FROM passages c JOIN papers p ON p.id=c.paper
+            WHERE (%s::text='' OR p.id=%s) AND embedding IS NOT NULL
+            ORDER BY embedding <=> %s::vector LIMIT 5""", (scope, scope, vector)).fetchall()
+
+
+def citation(data, key, title):
+    reader = PdfReader(io.BytesIO(data))
+    meta = reader.metadata or {}
+    front = (reader.pages[0].extract_text() or "").split("References")[0]
+    match = re.search(r"10\.\d{4,9}/[-._;()/:A-Z0-9]+", front, re.I)
+    doi = match.group().rstrip(".,;") if match else ""
+    fields = {"title": meta.get("/Title") or title.removesuffix(".pdf"),
+              "author": meta.get("/Author"), "doi": doi}
+    lines = ["@misc{rv" + key[:10] + ","]
+    for name, value in fields.items():
+        if value:
+            clean = re.sub(r"[{}\\\r\n]", " ", str(value))
+            if name != "doi":
+                clean = re.sub(r"([&%#$_])", r"\\\1", clean)
+            lines.append(f"  {name} = {{{clean}}},")
+    return doi, "\n".join(lines + ["}"])
+
+
+def sample(rows):
+    count = min(len(rows), 7)
+    return [rows[round(i*(len(rows)-1)/max(1, count-1))] for i in range(count)]

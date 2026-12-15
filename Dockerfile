@@ -2,6 +2,7 @@ FROM python:3.12-slim
 WORKDIR /vault
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
+COPY .streamlit .streamlit
 COPY app.py core.py ./
 ENV HOME=/tmp
 USER 10001
