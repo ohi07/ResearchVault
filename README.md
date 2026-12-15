@@ -1,4 +1,4 @@
-# ResearchVault v0.2
+# ResearchVault v0.3
 
 A local, single-user PDF collection with page-level evidence for literature reviews.
 
@@ -50,3 +50,15 @@ Keep the same project directory and volumes. Opening the app initializes the vec
 ## Open source
 
 ResearchVault code is available under the [MIT License](LICENSE). See [contribution instructions](CONTRIBUTING.md). Third-party packages, models and imported papers retain their own licenses. Model weights are downloaded separately.
+
+## Literature review workspace (v0.3)
+
+From v0.2, run `git pull --ff-only` and `docker compose up -d --build` in your existing project directory. Keep the same Compose files if using the GPU override. Opening the app adds collection and tag columns without replacing papers. Back up valuable data first.
+
+1. Under Library select a paper, enter one collection and comma-separated tags, then save. Sidebar filters require all chosen tags. Clear filters to restore the full library.
+2. Select Compare papers and choose two to four papers. Optionally add keywords for a custom focus column. Each cell displays a sentence from a high-ranking passage, truncated to 350 characters. Check context before using it. Download the matrix as CSV.
+3. Choose Compare with Ollama for a cited synthesis and potential research questions. The model sees up to 600 characters per matched passage. These suggestions cannot establish novelty or rule out prior work.
+4. In either workspace choose Inspect a source. Navigate by PDF page and change resolution. Yellow marks indicate the matched passage beginning. Repeated text, complex layouts and extraction differences can give incomplete or incorrect alignment.
+5. Choose Prepare LaTeXuno project and download the ZIP. Import it into [LaTeXuno](https://github.com/ohi07/LaTeXuno) as a source project with main.tex as the entrypoint. Check references.bib, special characters and extracted excerpts before compiling. No PDFs, private notes or generated synthesis are included in the ZIP.
+
+For a smoke test import two text PDFs with distinct results, assign a common tag and compare. Check numbered excerpts against both PDFs, then remove one tag and verify filtered keyword and semantic results.
