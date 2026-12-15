@@ -1,4 +1,21 @@
 services:
+  discovery:
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    build:
+      context: .
+      dockerfile: Dockerfile.discovery
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      DATABASE_URL: postgresql://postgres:localvault@db/${VAULT_DB:-vault}
+      OPENALEX_API_KEY: ${OPENALEX_API_KEY:-}
+    depends_on:
+      db:
+        condition: service_healthy
   ollama:
     image: ollama/ollama:latest
     volumes:
@@ -20,7 +37,7 @@ services:
     ports:
       - "127.0.0.1:8501:8501"
     environment:
-      DATABASE_URL: postgresql://postgres:localvault@db/vault
+      DATABASE_URL: postgresql://postgres:localvault@db/${VAULT_DB:-vault}
     depends_on:
       db:
         condition: service_healthy

@@ -6,7 +6,7 @@ Use synthetic data in fixtures. Keep papers, notes, secrets and model files out 
 
 With Python 3.12 in a virtual environment, run
 
-    python -m pip install -r requirements.txt reportlab
+    python -m pip install -r requirements.txt -r requirements-api.txt reportlab httpx
     python -m unittest -v
     docker compose config -q
 

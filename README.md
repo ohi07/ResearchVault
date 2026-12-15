@@ -1,6 +1,38 @@
-# ResearchVault v0.3
+# ResearchVault v0.4
 
 A local, single-user PDF collection with page-level evidence for literature reviews.
+
+**Discover** at http://127.0.0.1:8000 adds a React and FastAPI workspace alongside the existing **Library** at http://127.0.0.1:8501. Both use the same PostgreSQL database. React is bundled during the Docker build. No frontend CDN is needed at runtime.
+
+### Windows quick start and upgrade
+
+Install Docker Desktop with Linux containers. From a fresh checkout, double-click **Start-ResearchVault.cmd** to build and open Discover. Model downloads are optional. The launcher uses the CPU configuration by default. For GPU startup use the Compose override below.
+
+From v0.3 keep the same directory and volumes. Pull the code, back up the running database before rebuilding, then launch. In PowerShell 7 run
+
+    git pull --ff-only
+    ./VaultData.ps1 backup ../before-v04.dump
+    docker compose up -d --build --wait
+
+Startup adds a nullable metadata column. Neither model needs to be downloaded again if you retained its volume.
+
+### Try Discover
+
+1. Import text PDFs in Library. Click **Index missing passages** for semantic search. Return to Discover and refresh the library.
+2. Search all papers or select one. Hybrid retrieval combines top-five BM25 and cosine lists using reciprocal rank fusion with k=60, returning up to seven passages. Unindexed passages compete by keyword only. Turn hybrid off to use only BM25.
+3. **Generate questions** uses the local chat model to propose questions with source numbers. Check metrics, citations and novelty yourself.
+4. Select a paper, verify or enter its bare DOI, then choose **Fetch metadata**. Repeat for related papers. Click neighbors to move through the citation graph. Edges require Crossref reference DOIs and matching records in your library. Missing data can hide connections.
+
+**Privacy** — Fetch metadata sends the selected DOI to Crossref and OpenAlex. The early text match can be wrong. PDFs and notes stay local. Set OPENALEX_API_KEY in your untracked .env if needed, then recreate discovery. Results are cached for Discover only. Check which providers responded before relying on the data. Refresh replaces cached fields, including on partial provider success.
+
+### Backups and recovery
+
+Run VaultData.ps1 with PowerShell 7 from the repository root with the database running. Backups include PDFs, notes, embeddings and metadata. They are unencrypted. Use a new path outside the checkout and keep it private. Only restore trusted dumps.
+
+    ./VaultData.ps1 backup ../my-library.dump
+    ./VaultData.ps1 restore ../my-library.dump
+
+Restore creates a new database in the same container volume and prints its name and paper count. Record any previous VAULT_DB setting. Set the printed VAULT_DB line in .env and run `docker compose up -d` with your usual overrides. Verify your PDFs and notes. To switch back, restore the prior setting (remove the line for the original vault) and rerun Compose. This does not remove either database. Model files and .env settings are separate from the dump.
 
 ## Start on Windows
 
@@ -26,7 +58,7 @@ Streamlit accepts PDFs. SHA-256 identifies repeat uploads. PostgreSQL stores ori
 
 Keyword search scans selected text in memory and works best with small collections and matching terms. No OCR. Image-only pages are skipped. Use trusted PDFs only. The app has no authentication and binds to localhost. The internal database uses a development password. Keep the stack private.
 
-Run core tests with Python 3.12 with reportlab and requirements installed using `python -m unittest -v`. The tests mock Ollama.
+Install test dependencies per CONTRIBUTING.md and run `python -m unittest -v`. The tests mock Ollama.
 
 ## Upgrade from v0.1
 

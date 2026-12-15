@@ -2,7 +2,7 @@ import io
 from pypdf import PdfReader
 from review import matrix, csv_export, project, render
 import hashlib
-import os
+from database import connect, initialize
 import psycopg
 import streamlit as st
 from core import citation, sample, semantic, index_missing, extract, retrieve, answer
@@ -12,23 +12,14 @@ st.title("ResearchVault")
 st.caption("Personal paper library  /  Local research assistant")
 
 
-def connect():
-    return psycopg.connect(os.environ["DATABASE_URL"])
+@st.cache_resource
+def prepare_schema():
+    with connect() as db:
+        initialize(db)
+    return True
 
 
-with connect() as db:
-    db.execute("""CREATE TABLE IF NOT EXISTS papers(
-        id text PRIMARY KEY, title text NOT NULL, pdf bytea NOT NULL,
-        notes text DEFAULT '', added timestamptz DEFAULT now())""")
-    db.execute("""CREATE TABLE IF NOT EXISTS passages(
-        id serial PRIMARY KEY, paper text REFERENCES papers ON DELETE CASCADE,
-        page int NOT NULL, body text NOT NULL)""")
-
-    db.execute("CREATE EXTENSION IF NOT EXISTS vector")
-    db.execute("ALTER TABLE passages ADD COLUMN IF NOT EXISTS embedding vector(768)")
-
-    db.execute("ALTER TABLE papers ADD COLUMN IF NOT EXISTS collection text NOT NULL DEFAULT ''")
-    db.execute("ALTER TABLE papers ADD COLUMN IF NOT EXISTS tags text[] NOT NULL DEFAULT '{}'")
+prepare_schema()
 
 with st.sidebar:
     st.header("Add papers")
